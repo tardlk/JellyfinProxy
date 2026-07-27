@@ -1,0 +1,17 @@
+.vs
+*.suo
+*.user
+*.sln.docstates
+
+[Dd]ebug/
+[Rr]elease/
+x64/
+build/
+[Bb]in/
+[Oo]bj/
+/*.log
+
+*.zip
+Thumbs.db
+Desktop.ini
+.DS_Store

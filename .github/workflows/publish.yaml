@@ -1,0 +1,65 @@
+name: "🚀 Publish Plugin"
+
+on:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    name: Build & Release
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '6.x'
+
+      - name: Restore
+        run: dotnet restore JellyfinPlugins.sln --no-cache
+
+      - name: Build
+        run: dotnet build JellyfinPlugins.sln -c Release --no-restore
+
+      - name: Package
+        run: zip -j JellyfinProxy.zip ./bin/Release/net6.0/JellyfinProxy.dll
+
+      - name: Delete old release
+        run: |
+          gh release delete latest --yes --cleanup-tag 2>/dev/null || true
+          git push origin :refs/tags/latest 2>/dev/null || true
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - name: Create Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            JellyfinProxy.zip
+          tag_name: latest
+          name: JellyfinProxy
+          make_latest: true
+
+      - name: Update manifest checksum
+        run: |
+          CHKSUM=$(md5sum JellyfinProxy.zip | cut -d' ' -f1)
+          echo "JellyfinProxy checksum: $CHKSUM"
+
+          python3 -c "
+          import json
+          with open('manifest.json') as f:
+              data = json.load(f)
+          data[0]['versions'][0]['checksum'] = '$CHKSUM'
+          with open('manifest.json', 'w') as fw:
+              json.dump(data, fw, indent=2, ensure_ascii=False)
+              fw.write('\n')
+          "
+
+      - name: Commit manifest
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add manifest.json
+          git commit -m "Update checksums [skip ci]" || echo "No changes"
+          git push origin HEAD:main
